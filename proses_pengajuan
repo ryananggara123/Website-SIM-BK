@@ -1,0 +1,66 @@
+<?php
+header('Content-Type: application/json');
+
+// Memanggil class koneksi Database terpusat
+require_once '../Database.php'; 
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    
+    try {
+        $database = new Database();
+        $db = $database->getConnection();
+        
+        if (!$db) {
+            echo json_encode(['status' => 'error', 'message' => 'Gagal terhubung ke MySQL melalui Database Class.']);
+            exit;
+        }
+    } catch (Exception $e) {
+        echo json_encode(['status' => 'error', 'message' => 'Sistem gagal memuat konfigurasi Database.']);
+        exit;
+    }
+
+    // Data Siswa diset sementara (Simulasi Session Aktif)
+    $nis = '2413025074';
+    $nama_siswa = 'Ryan Anggara Deki';
+    $kelas = '2024B';
+
+    // Ambil data kiriman dari Form AJAX dashboard.php siswa
+    $tanggal_sesi = $_POST['tanggal_sesi'] ?? '';
+    $waktu_sesi = $_POST['waktu_sesi'] ?? '';
+    $kategori = $_POST['kategori'] ?? '';
+    $deskripsi = $_POST['deskripsi'] ?? ''; 
+
+    // Validasi data minimal wajib diisi
+    if (empty($tanggal_sesi) || empty($waktu_sesi) || empty($kategori) || empty($deskripsi)) {
+        echo json_encode(['status' => 'error', 'message' => 'Semua kolom formulir wajib diisi!']);
+        exit;
+    }
+
+    try {
+        // Query disesuaikan dengan kolom tabel di phpMyAdmin
+        $query = "INSERT INTO pengajuan_konseling (nis, nama_siswa, kelas, kategori, tanggal_sesi, waktu_sesi, deskripsi, status) 
+                  VALUES (:nis, :nama_siswa, :kelas, :kategori, :tanggal_sesi, :waktu_sesi, :deskripsi, 'Menunggu')";
+        
+        $stmt = $db->prepare($query);
+
+        // Binding data filter keamanan SQL Injection
+        $stmt->bindParam(':nis', $nis);
+        $stmt->bindParam(':nama_siswa', $nama_siswa);
+        $stmt->bindParam(':kelas', $kelas);
+        $stmt->bindParam(':kategori', $kategori);
+        $stmt->bindParam(':tanggal_sesi', $tanggal_sesi);
+        $stmt->bindParam(':waktu_sesi', $waktu_sesi);
+        $stmt->bindParam(':deskripsi', $deskripsi);
+
+        if ($stmt->execute()) {
+            echo json_encode(['status' => 'success', 'message' => 'Pengajuan konseling berhasil dikirim ke Guru BK!']);
+        } else {
+            echo json_encode(['status' => 'error', 'message' => 'Gagal mengeksekusi penyimpanan data ke database.']);
+        }
+
+    } catch (PDOException $e) {
+        echo json_encode(['status' => 'error', 'message' => 'Error database: ' . $e->getMessage()]);
+    }
+} else {
+    echo json_encode(['status' => 'error', 'message' => 'Metode request tidak valid.']);
+}
